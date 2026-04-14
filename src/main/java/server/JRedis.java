@@ -1,6 +1,8 @@
 package server;
 import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.ServerSocket;
 import java.net.Socket;
 
@@ -18,12 +20,17 @@ public class JRedis {
          serverSocket = new ServerSocket(port);
          serverSocket.setReuseAddress(true);
          clientSocket = serverSocket.accept();
+         var inpStream  = clientSocket.getInputStream();
         var  optStream =clientSocket.getOutputStream();
          var writer = new BufferedOutputStream(optStream);
+         var reader = new BufferedReader(new InputStreamReader(inpStream));
+         while(true){
+          char[] buf = new char[1024];
+          reader.read(buf);
          writer.write("+PONG\r\n".getBytes());
-         writer.close();
-         optStream.close();
-         clientSocket.close();
+         writer.flush();
+        }
+
        } catch (IOException e) {
          System.out.println("IOException: " + e.getMessage());
        } finally {
