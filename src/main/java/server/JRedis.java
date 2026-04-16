@@ -1,13 +1,14 @@
 package server;
 
 import java.io.BufferedOutputStream;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.Scanner;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import response.Response;
 
 public class JRedis {
   private  final int THREADPOOL = 10;
@@ -59,15 +60,18 @@ public class JRedis {
       var inpStream = clientSocket.getInputStream();
       var optStream = clientSocket.getOutputStream();
       var writer = new BufferedOutputStream(optStream);
-      var reader = new BufferedReader(new InputStreamReader(inpStream));
-      char[] buf = new char[1024];
-int bytesRead;
-      while ((bytesRead = reader.read(buf)) != -1) {
-        if(bytesRead > 0){
-          String inp =new String(buf,0,bytesRead);
-          System.err.println("Received: "+ inp );
+      var reader = new Scanner(inpStream);
+      while (reader.hasNextLine()) {
+      
+        String inp =reader.nextLine();
+        if(inp.equals("PING")){
+              writer.write("+PONG\r\n".getBytes());
         }
-        writer.write("+PONG\r\n".getBytes());
+        if(inp.equals("ECHO")){
+          reader.nextLine();
+          String message = reader.nextLine();
+          writer.write((Response.createBullkStringResposne(message).getBytes()));
+        }
         writer.flush();
       }
     }
