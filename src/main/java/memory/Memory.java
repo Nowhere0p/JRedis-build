@@ -1,10 +1,11 @@
 package memory;
+import java.time.Instant;
 import  java.util.concurrent.ConcurrentHashMap;
 
 import exceptions.ValueNotFoundException;
 public class Memory {
 
-    private final ConcurrentHashMap<String, String> store =
+    private final ConcurrentHashMap<String, StoreValue> store =
             new ConcurrentHashMap<>();
 
     private Memory() {
@@ -19,7 +20,7 @@ public class Memory {
         return Holder.INSTANCE;
     }
 
-    public void set(String key, String value) {
+    public void set(String key,StoreValue value) {
         store.put(key, value);
     }
 
@@ -27,7 +28,12 @@ public class Memory {
         if(!store.containsKey(key)){
             throw new ValueNotFoundException("No value found for the key : " +key);
         }
-        return store.get(key);
-        
+        StoreValue val = store.get(key); 
+        if(val.expiredAt!=null && Instant.now().isAfter(val.expiredAt)){
+            store.remove(key);
+            return null;
+        }
+        return val.data;
     }
 }
+

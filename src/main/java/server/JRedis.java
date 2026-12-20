@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
@@ -16,6 +17,7 @@ import commands.GetCommand;
 import commands.SetCommand;
 import exceptions.ValueNotFoundException;
 import memory.Memory;
+import memory.StoreValue;
 import response.Response;
 
 public class JRedis {
@@ -153,15 +155,23 @@ public class JRedis {
                     return;
                 }
                 String message = String.join(" ", Arrays.copyOfRange(args, 1, n));
-                writer.write(Response.createBullkStringResposne(message).getBytes());
+                writer.write(Response.createBulkStringResponse(message).getBytes());
             }
             case "SET" -> {
                 if (n < 3) {
                     writer.write("-ERR wrong number of arguments for 'set' command\r\n".getBytes());
                     return;
                 }
+                Instant expiredAt = null;
+                if(n>3){
+                    switch (args[3]) {
+                        case "EX"-> expiredAt = Instant.now().plusSeconds(Long.parseLong(args[4]));
+                        case "PX" ->  expiredAt = Instant.now().plusMillis(Long.parseLong(args[4]));
+                    }
+                    
+                }
                 SetCommand setCmd = (SetCommand) commandRegistory.get("set");
-                setCmd.execute(args[1], args[2]);
+                setCmd.execute(args[1], new StoreValue(args[2],expiredAt));
                 writer.write(Response.createSimpleStringResponse("OK").getBytes());
             }
             case "GET" -> {
@@ -172,9 +182,10 @@ public class JRedis {
                 GetCommand getCmd = (GetCommand) commandRegistory.get("get");
                 try {
                     String res = getCmd.execute(args[1]);
-                    writer.write(Response.createBullkStringResposne(res).getBytes());
+                    writer.write(Response.createBulkStringResponse(res).getBytes());
                 } catch (ValueNotFoundException e) {
-                    writer.write(Response.createBullkStringResposne(null).getBytes());
+                    System.err.println("error: key-value not found");
+                    writer.write(Response.createBulkStringResponse(null).getBytes());
                 }
             }
             default ->

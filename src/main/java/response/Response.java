@@ -1,13 +1,13 @@
 package response;
 
 public  class Response {
-    public static  String createBullkStringResposne(String string){
+    public static  String createBulkStringResponse(String string){
         if(string == null){
             return "$-1\r\n";
         }
-        return "$" + string.length() + CLRFEndString() + string + CLRFEndString();
+        return "$" + string.length() + CRLEndString() + string + CRLEndString();
     }
-    private static String CLRFEndString(){
+    private static String CRLEndString(){
         return "\r\n";
     }
 
@@ -15,16 +15,16 @@ public  class Response {
         StringBuilder sb =new StringBuilder();
         sb.append('*');
         sb.append(arr.length);
-        sb.append(CLRFEndString());
+        sb.append(CRLEndString());
         for(var data:arr){
             sb.append(data);
         }
-        sb.append(CLRFEndString());
+        sb.append(CRLEndString());
         return  sb.toString();
     }
     public static String createSimpleStringResponse(String str){
        
-        return  "+"+str+CLRFEndString();
+        return  "+"+str+CRLEndString();
     }
     
 }
