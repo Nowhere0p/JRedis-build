@@ -2,6 +2,9 @@ package response;
 
 public  class Response {
     public static  String createBullkStringResposne(String string){
+        if(string == null){
+            return "$-1\r\n";
+        }
         String[] strings=  string.split(" ");
         StringBuilder sb =new StringBuilder();
         for(var str :strings){
@@ -13,7 +16,7 @@ public  class Response {
         }
     return sb.toString();
     }
-    public static String CLRFEndString(){
+    private static String CLRFEndString(){
         return "\r\n";
     }
 
