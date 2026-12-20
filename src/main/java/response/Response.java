@@ -5,16 +5,7 @@ public  class Response {
         if(string == null){
             return "$-1\r\n";
         }
-        String[] strings=  string.split(" ");
-        StringBuilder sb =new StringBuilder();
-        for(var str :strings){
-            int length = str.length();
-            sb.append('$'); sb.append(length);
-            sb.append(CLRFEndString());
-            sb.append(str);
-            sb.append(CLRFEndString());
-        }
-    return sb.toString();
+        return "$" + string.length() + CLRFEndString() + string + CLRFEndString();
     }
     private static String CLRFEndString(){
         return "\r\n";
@@ -31,4 +22,9 @@ public  class Response {
         sb.append(CLRFEndString());
         return  sb.toString();
     }
+    public static String createSimpleStringResponse(String str){
+       
+        return  "+"+str+CLRFEndString();
+    }
+    
 }

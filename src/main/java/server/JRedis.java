@@ -2,17 +2,18 @@ package server;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.Scanner;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import commands.Command;
 import commands.GetCommand;
 import commands.SetCommand;
-import exceptions.InternalServerErrorException;
 import exceptions.ValueNotFoundException;
 import memory.Memory;
 import response.Response;
@@ -66,46 +67,118 @@ public class JRedis {
         var inpStream = clientSocket.getInputStream();
         var optStream = clientSocket.getOutputStream();
         var writer = new BufferedOutputStream(optStream);
-        var reader = new Scanner(inpStream);
-        while (reader.hasNextLine()) {
-            String[] args = reader.nextLine().split(" ");
-            int n = args.length;
-            switch (args[0]) {
-                case "PING" ->
-                    writer.write("+PONG\r\n".getBytes());
-                case "ECHO" -> {
-                    reader.nextLine();
-                    String message = reader.nextLine();
-                    writer.write((Response.createBullkStringResposne(message).getBytes()));
+        try {
+            while (true) {
+                String[] args = readCommand(inpStream);
+                if (args == null) {
+                    break; // client closed the connection
                 }
-                case "SET" -> {
-                    if(n<3){
-                      throw  new InternalServerErrorException("need more input");  
-                    }
-                    SetCommand setCmd = (SetCommand)commandRegistory.get("set");
-                    setCmd.execute(args[1], args[2]);
-                    writer.write(Response.createBullkStringResposne("OK").getBytes());
-                }
-                case "GET" -> {
-                    if(n<2){
-                        throw  new InternalServerErrorException("need more input");  
-
-                    }
-                    GetCommand getCmd = (GetCommand)commandRegistory.get("get");
-                    try{
-                        String res = getCmd.execute(args[1]);
-                        writer.write(Response.createBullkStringResposne(res).getBytes());
-
-                    }catch(ValueNotFoundException e){
-                        writer.write(Response.createBullkStringResposne(null).getBytes());
-                    }
-
-                }
-                
-            default ->
-                    throw new InternalServerErrorException("Failed To Understand Message :(");
+                executeCommand(args, writer);
+                writer.flush();
             }
-            writer.flush();
+        } finally {
+            try {
+                clientSocket.close();
+            } catch (IOException e) {
+                System.out.println("IOException: " + e.getMessage());
+            }
+        }
+    }
+
+    private String[] readCommand(InputStream in) throws IOException {
+        String header = readLine(in);
+        if (header == null) {
+            return null;
+        }
+        if (!header.startsWith("*")) {
+            // inline command, e.g. "PING" or "ECHO hello"
+            String trimmed = header.trim();
+            return trimmed.isEmpty() ? new String[0] : trimmed.split(" ");
+        }
+        int count = Integer.parseInt(header.substring(1).trim());
+        String[] args = new String[count];
+        for (int i = 0; i < count; i++) {
+            String lengthLine = readLine(in);
+            if (lengthLine == null || !lengthLine.startsWith("$")) {
+                throw new IOException("malformed RESP2 command");
+            }
+            int length = Integer.parseInt(lengthLine.substring(1).trim());
+            byte[] payload = new byte[length];
+            readFully(in, payload);
+            readFully(in, new byte[2]); // trailing CRLF
+            args[i] = new String(payload, StandardCharsets.UTF_8);
+        }
+        return args;
+    }
+
+    /** Reads a CRLF-terminated line (without the CRLF). Returns null on EOF. */
+    private String readLine(InputStream in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        int c;
+        while ((c = in.read()) != -1) {
+            if (c == '\n') {
+                int end = sb.length();
+                if (end > 0 && sb.charAt(end - 1) == '\r') {
+                    sb.setLength(end - 1);
+                }
+                return sb.toString();
+            }
+            sb.append((char) c);
+        }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
+    private void readFully(InputStream in, byte[] buffer) throws IOException {
+        int offset = 0;
+        while (offset < buffer.length) {
+            int read = in.read(buffer, offset, buffer.length - offset);
+            if (read == -1) {
+                throw new IOException("unexpected end of stream");
+            }
+            offset += read;
+        }
+    }
+
+    private void executeCommand(String[] args, BufferedOutputStream writer) throws IOException {
+        int n = args.length;
+        if (n == 0) {
+            return;
+        }
+        switch (args[0]) {
+            case "PING" ->
+                writer.write("+PONG\r\n".getBytes());
+            case "ECHO" -> {
+                if (n < 2) {
+                    writer.write("-ERR wrong number of arguments for 'echo' command\r\n".getBytes());
+                    return;
+                }
+                String message = String.join(" ", Arrays.copyOfRange(args, 1, n));
+                writer.write(Response.createBullkStringResposne(message).getBytes());
+            }
+            case "SET" -> {
+                if (n < 3) {
+                    writer.write("-ERR wrong number of arguments for 'set' command\r\n".getBytes());
+                    return;
+                }
+                SetCommand setCmd = (SetCommand) commandRegistory.get("set");
+                setCmd.execute(args[1], args[2]);
+                writer.write(Response.createSimpleStringResponse("OK").getBytes());
+            }
+            case "GET" -> {
+                if (n < 2) {
+                    writer.write("-ERR wrong number of arguments for 'get' command\r\n".getBytes());
+                    return;
+                }
+                GetCommand getCmd = (GetCommand) commandRegistory.get("get");
+                try {
+                    String res = getCmd.execute(args[1]);
+                    writer.write(Response.createBullkStringResposne(res).getBytes());
+                } catch (ValueNotFoundException e) {
+                    writer.write(Response.createBullkStringResposne(null).getBytes());
+                }
+            }
+            default ->
+                writer.write("-ERR unknown command\r\n".getBytes());
         }
     }
 
