@@ -1,8 +1,10 @@
 package memory;
 import java.time.Instant;
+import java.util.List;
 import  java.util.concurrent.ConcurrentHashMap;
 
-import exceptions.ValueNotFoundException;
+import exceptions.WrongTypeException;
+import memory.StoreValue.ValueType;
 public class Memory {
 
     private final ConcurrentHashMap<String, StoreValue> store =
@@ -20,20 +22,33 @@ public class Memory {
         return Holder.INSTANCE;
     }
 
-    public void set(String key,StoreValue value) {
+    
+    public String getString(String key) {
+        StoreValue v = store.get(key);
+        if (v == null) return null;
+        if (isExpired(v)) { store.remove(key); return null; }
+        if (v.type != ValueType.STRING) throw new WrongTypeException("WRONGTYPE");
+        return v.stringData;
+    }
+
+    public void set(String key, StoreValue value) {
         store.put(key, value);
     }
 
-    public String get(String key) {
-        if(!store.containsKey(key)){
-            throw new ValueNotFoundException("No value found for the key : " +key);
-        }
-        StoreValue val = store.get(key); 
-        if(val.expiredAt!=null && Instant.now().isAfter(val.expiredAt)){
-            store.remove(key);
-            return null;
-        }
-        return val.data;
+    public List<String> getList(String key) {
+        StoreValue v = store.get(key);
+        if (v == null) return null;          
+        if (isExpired(v)) { store.remove(key); return null; }
+        if (v.type != ValueType.LIST) throw new WrongTypeException("WRONGTYPE");
+        return v.listData;
+    }
+
+    public void setList(String key, List<String> list, Instant expiredAt) {
+        store.put(key, new StoreValue(list, expiredAt));
+    }
+
+    private boolean isExpired(StoreValue v) {
+        return v.expiredAt != null && Instant.now().isAfter(v.expiredAt);
     }
 }
 

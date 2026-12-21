@@ -14,24 +14,28 @@ import java.util.concurrent.Executors;
 
 import commands.Command;
 import commands.GetCommand;
+import commands.RPushCommand;
 import commands.SetCommand;
 import exceptions.ValueNotFoundException;
+import exceptions.WrongTypeException;
 import memory.Memory;
 import memory.StoreValue;
 import response.Response;
 
 public class JRedis {
+
     private final int THREADPOOL = 10;
-    private  Memory  serverMemory;
-    HashMap<String,Command> commandRegistory;
+    private Memory serverMemory;
+    HashMap<String, Command> commandRegistory;
+
     public void startServer() {
-        
+
         ServerSocket serverSocket = null;
         Socket clientSocket = null;
         int port = 6379;
         ExecutorService executorService = Executors.newFixedThreadPool(THREADPOOL);
         serverMemory = Memory.getInstance();
-        commandRegistory =new HashMap<>();
+        commandRegistory = new HashMap<>();
         setupCommandRegistory();
         try {
             serverSocket = new ServerSocket(port);
@@ -64,8 +68,7 @@ public class JRedis {
         }
     }
 
-
-    private  void handleClients(Socket clientSocket) throws IOException {
+    private void handleClients(Socket clientSocket) throws IOException {
         var inpStream = clientSocket.getInputStream();
         var optStream = clientSocket.getOutputStream();
         var writer = new BufferedOutputStream(optStream);
@@ -113,7 +116,8 @@ public class JRedis {
         return args;
     }
 
-    /** Reads a CRLF-terminated line (without the CRLF). Returns null on EOF. */
+    /**
+     * Reads a CRLF-terminated line (without the CRLF). Returns null on EOF. */
     private String readLine(InputStream in) throws IOException {
         StringBuilder sb = new StringBuilder();
         int c;
@@ -163,15 +167,17 @@ public class JRedis {
                     return;
                 }
                 Instant expiredAt = null;
-                if(n>3){
+                if (n > 3) {
                     switch (args[3]) {
-                        case "EX"-> expiredAt = Instant.now().plusSeconds(Long.parseLong(args[4]));
-                        case "PX" ->  expiredAt = Instant.now().plusMillis(Long.parseLong(args[4]));
+                        case "EX" ->
+                            expiredAt = Instant.now().plusSeconds(Long.parseLong(args[4]));
+                        case "PX" ->
+                            expiredAt = Instant.now().plusMillis(Long.parseLong(args[4]));
                     }
-                    
+
                 }
                 SetCommand setCmd = (SetCommand) commandRegistory.get("set");
-                setCmd.execute(args[1], new StoreValue(args[2],expiredAt));
+                setCmd.execute(args[1], new StoreValue(args[2], expiredAt));
                 writer.write(Response.createSimpleStringResponse("OK").getBytes());
             }
             case "GET" -> {
@@ -186,16 +192,33 @@ public class JRedis {
                 } catch (ValueNotFoundException e) {
                     System.err.println("error: key-value not found");
                     writer.write(Response.createBulkStringResponse(null).getBytes());
+                } catch (WrongTypeException e) {
+                    writer.write("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".getBytes());
                 }
             }
+            case "RPUSH" -> {
+                if (n < 3) {
+                    writer.write("-ERR wrong number of arguments for 'rpush' command\r\n".getBytes());
+                    return;
+                }
+                RPushCommand cmd = (RPushCommand) commandRegistory.get("rpush");
+                try {
+                    int len = cmd.execute(args[1], Arrays.copyOfRange(args, 2, n));
+                    writer.write(Response.createIntegerResponse(len).getBytes());
+                } catch (WrongTypeException e) {
+                    writer.write("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".getBytes());
+                }
+            }
+
             default ->
                 writer.write("-ERR unknown command\r\n".getBytes());
         }
     }
 
-    private void setupCommandRegistory(){
-        commandRegistory.put("set",new SetCommand(serverMemory));
-        commandRegistory.put("get",new GetCommand(serverMemory));
+    private void setupCommandRegistory() {
+        commandRegistory.put("set", new SetCommand(serverMemory));
+        commandRegistory.put("get", new GetCommand(serverMemory));
+        commandRegistory.put("rpush", new RPushCommand(serverMemory));
     }
 
 }

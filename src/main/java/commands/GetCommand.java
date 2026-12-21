@@ -9,6 +9,6 @@ public class GetCommand implements Command {
     }
 
     public  String execute(String key){
-        return  memory.get(key);
+        return  memory.getString(key);
     }
 }
