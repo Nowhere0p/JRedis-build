@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
 
 import commands.Command;
 import commands.GetCommand;
+import commands.LPushCommand;
 import commands.LRangeCommand;
 import commands.RPushCommand;
 import commands.SetCommand;
@@ -210,6 +211,19 @@ public class JRedis {
                     writer.write("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".getBytes());
                 }
             }
+            case "LPUSH" -> {
+                if (n < 3) {
+                    writer.write("-ERR wrong number of arguments for 'lpush' command\r\n".getBytes());
+                    return;
+                }
+                LPushCommand cmd = (LPushCommand) commandRegistory.get("lpush");
+                try {
+                    int len = cmd.execute(args[1], Arrays.copyOfRange(args, 2, n));
+                    writer.write(Response.createIntegerResponse(len).getBytes());
+                } catch (WrongTypeException e) {
+                    writer.write("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".getBytes());
+                }
+            }
             case "LRANGE" -> {
                 if (n < 4) {
                     writer.write("-ERR wrong number of arguments for 'lrange' command\r\n".getBytes());
@@ -236,6 +250,7 @@ public class JRedis {
         commandRegistory.put("set", new SetCommand(serverMemory));
         commandRegistory.put("get", new GetCommand(serverMemory));
         commandRegistory.put("rpush", new RPushCommand(serverMemory));
+        commandRegistory.put("lpush", new LPushCommand(serverMemory));
         commandRegistory.put("lrange", new LRangeCommand(serverMemory));
     }
 

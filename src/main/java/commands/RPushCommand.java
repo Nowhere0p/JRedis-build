@@ -1,6 +1,6 @@
 package commands;
 
-import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
 
 import memory.Memory;
@@ -16,10 +16,10 @@ public class RPushCommand implements Command {
     public int execute(String key, String[] vals) {
         List<String> current = memory.getList(key);
         if (current == null) {
-            current = new ArrayList<>();
+            current = new LinkedList<>();
         }
         for (String v : vals) {
-            current.add(v);
+            current.addLast(v);
         }
         memory.setList(key, current, null); 
         return current.size();
