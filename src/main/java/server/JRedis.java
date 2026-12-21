@@ -96,7 +96,6 @@ public class JRedis {
             return null;
         }
         if (!header.startsWith("*")) {
-            // inline command, e.g. "PING" or "ECHO hello"
             String trimmed = header.trim();
             return trimmed.isEmpty() ? new String[0] : trimmed.split(" ");
         }
