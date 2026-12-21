@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
 
 import commands.Command;
 import commands.GetCommand;
+import commands.LRangeCommand;
 import commands.RPushCommand;
 import commands.SetCommand;
 import exceptions.ValueNotFoundException;
@@ -116,7 +117,8 @@ public class JRedis {
     }
 
     /**
-     * Reads a CRLF-terminated line (without the CRLF). Returns null on EOF. */
+     * Reads a CRLF-terminated line (without the CRLF). Returns null on EOF.
+     */
     private String readLine(InputStream in) throws IOException {
         StringBuilder sb = new StringBuilder();
         int c;
@@ -208,7 +210,23 @@ public class JRedis {
                     writer.write("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".getBytes());
                 }
             }
-
+            case "LRANGE" -> {
+                if (n < 4) {
+                    writer.write("-ERR wrong number of arguments for 'lrange' command\r\n".getBytes());
+                    return;
+                }
+                LRangeCommand cmd = (LRangeCommand) commandRegistory.get("lrange");
+                try {
+                    int start = Integer.parseInt(args[2]);
+                    int end = Integer.parseInt(args[3]);
+                    String[] res = cmd.execute(args[1], start, end);
+                    writer.write(Response.createArrayOfBulkStringsResponse(res).getBytes());
+                } catch (NumberFormatException e) {
+                    writer.write("-ERR value is not an integer or out of range\r\n".getBytes());
+                } catch (WrongTypeException e) {
+                    writer.write("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".getBytes());
+                }
+            }
             default ->
                 writer.write("-ERR unknown command\r\n".getBytes());
         }
@@ -218,6 +236,7 @@ public class JRedis {
         commandRegistory.put("set", new SetCommand(serverMemory));
         commandRegistory.put("get", new GetCommand(serverMemory));
         commandRegistory.put("rpush", new RPushCommand(serverMemory));
+        commandRegistory.put("lrange", new LRangeCommand(serverMemory));
     }
 
 }

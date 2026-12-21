@@ -1,5 +1,6 @@
 package response;
 
+import java.nio.charset.StandardCharsets;
 public class Response {
 
     public static String createBulkStringResponse(String string) {
@@ -13,15 +14,14 @@ public class Response {
         return "\r\n";
     }
 
-    public static String createArrayResponse(String[] arr) {
+    public static String createArrayOfBulkStringsResponse(String[] arr) {
         StringBuilder sb = new StringBuilder();
-        sb.append('*');
-        sb.append(arr.length);
-        sb.append(CRLEndString());
-        for (var data : arr) {
-            sb.append(data);
+        sb.append('*').append(arr.length).append("\r\n");
+        for (String s : arr) {
+            byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
+            sb.append('$').append(bytes.length).append("\r\n");
+            sb.append(s).append("\r\n");
         }
-        sb.append(CRLEndString());
         return sb.toString();
     }
 
